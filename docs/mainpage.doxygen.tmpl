@@ -111,6 +111,11 @@ auto data = parse_yaml(yaml_str);
 
     @section yamlreleasenotes Release Notes
 
+    @subsection yaml_unreleased Unreleased Changes
+
+    - @ref Qore::YAML::make_yaml() "make_yaml()" quotes string mapping keys that the YAML 1.2 core schema
+      would read as a number, boolean, or null, preserving their string type in other YAML readers.
+
     @subsection yaml_1_0_0 yaml Module Version 1.0.0
     - fixed a bug parsing single-quoted date-only strings (ex: \c '2022-02-22'), previously parsed as date/time
       values, now parsed correctly as strings

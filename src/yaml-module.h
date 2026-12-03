@@ -230,6 +230,8 @@ public:
         return emit("scalar", tag);
     }
 
+    DLLLOCAL static bool keyNeedsQuotes(const char* key);
+
     DLLLOCAL int emitValue(const QoreString& str) {
         return emitScalar(str, YAML_STR_TAG, 0, true, true, YAML_DOUBLE_QUOTED_SCALAR_STYLE);
     }
@@ -304,7 +306,9 @@ public:
         }
         ConstHashIterator hi(h);
         while (hi.next()) {
-            if (emitScalar(hi.getKey(), YAML_STR_TAG)) {
+            const char* key = hi.getKey();
+            if (emitScalar(key, YAML_STR_TAG, nullptr, true, true,
+                    keyNeedsQuotes(key) ? YAML_DOUBLE_QUOTED_SCALAR_STYLE : YAML_ANY_SCALAR_STYLE)) {
                 return -1;
             }
             if (emit(hi.get())) {

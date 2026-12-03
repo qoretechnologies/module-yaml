@@ -67,6 +67,49 @@ QoreYamlEmitter::QoreYamlEmitter(QoreYamlWriteHandler& wh, int flags, int width,
     }
 }
 
+// A plain mapping key is implicitly typed by YAML 1.2 core-schema readers.
+bool QoreYamlEmitter::keyNeedsQuotes(const char* key) {
+    if (!*key || !strcmp(key, "~") || !strcmp(key, "null") || !strcmp(key, "Null") || !strcmp(key, "NULL")
+            || !strcmp(key, "true") || !strcmp(key, "True") || !strcmp(key, "TRUE")
+            || !strcmp(key, "false") || !strcmp(key, "False") || !strcmp(key, "FALSE")
+            || !strcmp(key, ".nan") || !strcmp(key, ".NaN") || !strcmp(key, ".NAN")) {
+        return true;
+    }
+    if (key[0] == '0' && (key[1] == 'o' || key[1] == 'x')) {
+        const char* digits = key[1] == 'o' ? "01234567" : "0123456789abcdefABCDEF";
+        const char* start = key + 2;
+        return *start && !start[strspn(start, digits)];
+    }
+    const char* p = key + (*key == '-' || *key == '+');
+    if (!strcmp(p, ".inf") || !strcmp(p, ".Inf") || !strcmp(p, ".INF")) {
+        return true;
+    }
+    const char* digits = "0123456789";
+    size_t whole = strspn(p, digits);
+    p += whole;
+    size_t fraction = 0;
+    if (*p == '.') {
+        ++p;
+        fraction = strspn(p, digits);
+        p += fraction;
+    }
+    if (!whole && !fraction) {
+        return false;
+    }
+    if (*p == 'e' || *p == 'E') {
+        ++p;
+        if (*p == '-' || *p == '+') {
+            ++p;
+        }
+        size_t exponent = strspn(p, digits);
+        if (!exponent) {
+            return false;
+        }
+        p += exponent;
+    }
+    return !*p;
+}
+
 int QoreYamlEmitter::emit(const QoreValue& v) {
     switch (v.getType()) {
         case NT_STRING:

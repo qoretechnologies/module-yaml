@@ -102,6 +102,8 @@ namespace Qore::YAML;
     @param indent the number of spaces to use for indentation when outputting block format or multiple lines; note
     that libyaml seems to be ignoring this parameter for now, so it may not have any effect
 
+    String mapping keys that the YAML 1.2 core schema would read as numbers, booleans, or null are quoted.
+
     @return the YAML string corresponding to the input
 
     @par Example:
