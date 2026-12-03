@@ -67,6 +67,89 @@ QoreYamlEmitter::QoreYamlEmitter(QoreYamlWriteHandler& wh, int flags, int width,
     }
 }
 
+// Quote spellings interpreted as typed scalars or special keys by YAML 1.1 and 1.2 readers.
+bool QoreYamlEmitter::keyNeedsQuotes(const char* key) {
+    for (const char* word : {"", "~", "null", "Null", "NULL", "true", "True", "TRUE", "false", "False", "FALSE",
+            "y", "Y", "n", "N", "yes", "Yes", "YES", "no", "No", "NO", "on", "On", "ON", "off", "Off", "OFF",
+            ".nan", ".NaN", ".NAN", "<<", "="}) {
+        if (!strcmp(key, word)) {
+            return true;
+        }
+    }
+    if (key[0] == '0' && key[1] == 'o') {
+        const char* start = key + 2;
+        return *start && !start[strspn(start, "01234567")];
+    }
+
+    const char* p = key;
+    if (*p == '+' || *p == '-') {
+        ++p;
+    }
+    if (!strcmp(p, ".inf") || !strcmp(p, ".Inf") || !strcmp(p, ".INF")) {
+        return true;
+    }
+    if (*p == '0' && (p[1] == 'b' || p[1] == 'x')) {
+        const char* digits = p[1] == 'b' ? "01_" : "0123456789abcdefABCDEF_";
+        p += 2;
+        return *p && !p[strspn(p, digits)];
+    }
+    const char* digits = "0123456789";
+    const char* digits_sep = "0123456789_";
+    bool whole = *p >= '0' && *p <= '9';
+    if (!whole && !(*p == '.' && p[1] >= '0' && p[1] <= '9')) {
+        return false;
+    }
+    p += strspn(p, digits_sep);
+    if (*p == '-' && p - key == 4 && strspn(key, digits) == 4) {
+        // A date or timestamp. Include the single-digit month, day, and hour used by YAML 1.1.
+        ++p;
+        size_t month = strspn(p, digits);
+        if (!month || month > 2 || p[month] != '-') {
+            return false;
+        }
+        p += month + 1;
+        size_t day = strspn(p, digits);
+        if (!day || day > 2) {
+            return false;
+        }
+        p += day;
+        if (!*p) {
+            return true;
+        }
+        if (*p != 'T' && *p != 't' && *p != ' ' && *p != '\t') {
+            return false;
+        }
+        ++p;
+        // Quote time-like suffixes without interpreting their calendar or timezone values.
+        return *p && !p[strspn(p, "0123456789:.+-Z \t")];
+    }
+
+    while (*p == ':') {
+        ++p;
+        size_t component = strspn(p, digits);
+        if (!component || component > 2 || (component == 2 && *p > '5')) {
+            return false;
+        }
+        p += component;
+    }
+    if (*p == '.') {
+        ++p;
+        p += strspn(p, digits_sep);
+    }
+    if (*p == 'e' || *p == 'E') {
+        ++p;
+        if (*p == '+' || *p == '-') {
+            ++p;
+        }
+        size_t exponent = strspn(p, digits);
+        if (!exponent) {
+            return false;
+        }
+        p += exponent;
+    }
+    return !*p;
+}
+
 int QoreYamlEmitter::emit(const QoreValue& v) {
     switch (v.getType()) {
         case NT_STRING:

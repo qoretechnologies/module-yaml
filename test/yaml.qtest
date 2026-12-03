@@ -74,6 +74,7 @@ public class Main inherits QUnit::Test {
         addTestCase("number test", \numberTest());
         addTestCase("float rounding test", \floatRoundingTest());
         addTestCase("issue 3394", \issue3394());
+        addTestCase("ambiguous string mapping keys", \mappingKeys());
         addTestCase("base test", \testYaml());
         addTestCase("Options test", \testOptions());
         addTestCase("Skipped test", \testIndent());
@@ -86,6 +87,26 @@ public class Main inherits QUnit::Test {
         # Return for compatibility with test harness that checks return value.
         set_return_value(main());
     }
+
+    mappingKeys() {
+        list<string> keys_to_quote = ("200", "", "-3", "+5", "1.5", ".5", "1e2", ".inf", "-.Inf", ".NaN",
+            "0o17", "0x1F", "0xFFFFFFFFFFFFFFFFFFFFFFFF", "true", "FALSE", "null", "~", "yes", "No", "ON", "off", "y", "N", "0b101", "-0xA_F", "0123",
+            "1_000", "1_0.5", "1:20", "1:20.5", "2026-12-03", "2026-12-03T10:00:00Z",
+            "2001-1-2 3:04:05.6 -05:30", "=", "<<");
+        hash<auto> data = {"ordinary": "null", "3rd": "true", "0xG": "1.5"};
+        foreach string key in (keys_to_quote) {
+            data{key} = "1";
+        }
+        string text = make_yaml(data, YAML::BlockStyle);
+        assertEq(data, parse_yaml(text));
+        foreach string key in (keys_to_quote) {
+            assertTrue(text.find("\"" + key + "\":") >= 0, sprintf("quoted mapping key %y", key));
+        }
+        foreach string key in (("ordinary", "3rd", "0xG")) {
+            assertTrue(text.find(key + ":") >= 0, sprintf("plain mapping key %y", key));
+        }
+    }
+
 
     testAliases() {
         assertEq({
